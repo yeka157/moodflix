@@ -14,6 +14,7 @@ import {
   PUSH_JOB_BUDGET_MS,
   PUSH_TIMEOUT_MS,
 } from "@/lib/push-policy";
+import { pingSupabaseApi } from "@/lib/supabase/keep-alive";
 import { getMovieDetails } from "@/lib/tmdb";
 import { sendPushNotification } from "@/lib/web-push";
 import type { PushSubscriptionRecord, ReleaseMatch } from "@/types/push";
@@ -27,6 +28,9 @@ export async function GET(request: Request) {
   ) {
     return new Response("Unauthorized", { status: 401 });
   }
+
+  // Keep the free-tier project from auto-pausing; never block the job on it.
+  const keepAlive = await pingSupabaseApi().catch(() => false);
 
   const deadline = Date.now() + PUSH_JOB_BUDGET_MS;
   const today = new Date().toISOString().slice(0, 10);
@@ -135,6 +139,7 @@ export async function GET(request: Request) {
   return Response.json({
     attempted,
     deferred: matches.length - processed,
+    keepAlive,
     notified,
     processed,
     staleRemoved,
